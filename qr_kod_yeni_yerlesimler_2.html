@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Özerdem Final (Logo/Yazı Fix)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;500;900&display=swap');
+
+        /* --- DEĞİŞKENLER --- */
+        :root {
+            --main-color: #fbbc05; /* Varsayılan Sarı */
+            --text-color: #000000; /* Alt Yazı Rengi */
+            --page-width: 330mm;
+            --page-height: 480mm;
+            --label-size: 120mm;
+            --label-scale: 1;
+            --grid-columns: 2;
+            --grid-rows: 3;
+        }
+
+        body { background-color: #555; font-family: 'Roboto', sans-serif; }
+        
+        /* SOL MENÜ */
+        .sidebar {
+            position: fixed; top: 0; left: 0; width: 320px; height: 100vh;
+            background: white; padding: 25px; overflow-y: auto; z-index: 1000;
+            box-shadow: 2px 0 15px rgba(0,0,0,0.1); border-right: 1px solid #eee;
+        }
+
+        /* HEADER & LOGO ALANI (Sidebar) */
+        .brand-header { margin-bottom: 25px; padding-bottom: 15px; border-bottom: 2px solid #f0f0f0; }
+        .brand-title { color: #163460; font-weight: 900; font-size: 24px; line-height: 1.1; margin-bottom: 2px; }
+        .brand-subtitle { color: #666; font-weight: 300; font-size: 16px; }
+
+        /* SAĞ TARAF */
+        .preview-area {
+            margin-left: 320px; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        /* Renk Butonları */
+        .color-btn {
+            width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ddd;
+            cursor: pointer; display: inline-block; margin-right: 5px; transition: transform 0.2s;
+        }
+        .color-btn:hover { transform: scale(1.1); border-color: #888; }
+
+        /* KAĞIT: seçilen yerleşimin gerçek baskı ölçüleri */
+        .print-page {
+            width: var(--page-width); height: var(--page-height);
+            background: white;
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 2cm;
+            position: relative;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(var(--grid-columns), var(--label-size));
+            grid-template-rows: repeat(var(--grid-rows), var(--label-size));
+        }
+
+        /* 12 cm ana tasarımın bütün ayrıntıları birlikte ölçeklenir. */
+        .etiket-slot {
+            width: var(--label-size); height: var(--label-size);
+            position: relative; overflow: hidden;
+        }
+        .etiket-slot > .etiket-card {
+            position: absolute; top: 0; left: 0;
+            transform: scale(var(--label-scale));
+            transform-origin: top left;
+        }
+        .layout-info { font-size: 11px; line-height: 1.5; color: #555; }
+        .layout-warning {
+            margin-top: 10px; padding: 9px;
+            border: 1px solid #e1bc69; border-radius: 5px;
+            background: #fff6dd; color: #68480e;
+            font-size: 11px; line-height: 1.5;
+        }
+        .layout-warning[hidden] { display: none; }
+        #layoutSelect { font-size: 12px; padding-left: 8px; padding-right: 28px; }
+        .cmyk-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+        .cmyk-fields label { font-size: 11px; font-weight: bold; }
+        .cmyk-fields input { width: 100%; min-width: 0; padding: 4px; font-size: 12px; }
+        .cmyk-fields input[aria-invalid="true"] { border-color: #dc3545; }
+        #cmykPanel[hidden] { display: none; }
+        .color-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+        .color-presets .color-btn { flex: 0 0 30px; margin-right: 0; padding: 0; }
+        .color-btn:focus-visible { outline: 2px solid #163460; outline-offset: 2px; }
+
+        /* --- ETİKET TASARIMI (120mm x 120mm) --- */
+        .etiket-card {
+            width: 120mm; height: 120mm;
+            background-color: white; 
+            display: flex; flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
+            border: 0.5px solid #e0e0e0;
+        }
+
+        /* 1. ÜST BEYAZ ALAN (2.4 cm) */
+        .top-white-header {
+            width: 100%; height: 24mm; 
+            background-color: white;
+            display: flex; flex-direction: column; /* Yazı ve alt yazı için column */
+            align-items: center; justify-content: center;
+            z-index: 2;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        
+        .header-logo-img { width: 81mm; height: 19mm; object-fit: contain; }
+        
+        /* Logo yerine çıkacak yazı stili */
+        .header-text-fallback {
+            color: #163460; /* Özerdem Laciverti */
+            font-size: 26pt;
+            font-weight: 900;
+            letter-spacing: -1px;
+            line-height: 1;
+            text-transform: uppercase;
+        }
+        .header-subtext-fallback {
+            color: #163460;
+            font-size: 7pt;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
+
+        /* 2. ALT RENKLİ ALAN (9.6 cm) */
+        .bottom-colored-body {
+            width: 100%; height: 96mm;
+            background-color: var(--main-color);
+            position: relative;
+            display: flex; align-items: center; justify-content: center;
+            transition: background-color 0.3s;
+        }
+
+        /* 3. QR BEYAZ KUTU (6x7.8 cm) */
+        .qr-white-box {
+            width: 60mm; height: 78mm;
+            background-color: white;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.15);
+            position: relative;
+            margin-bottom: 5mm; 
+        }
+
+        /* 4. RENKLİ ÇERÇEVE (5.2x6.2 cm) */
+        .qr-colored-frame {
+            width: 52mm; height: 62mm;
+            border: 3px solid var(--main-color);
+            border-radius: 8px;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: flex-start;
+            padding-top: 2mm;
+            position: relative;
+            transition: border-color 0.3s;
+        }
+
+        canvas { width: 50mm !important; height: 50mm !important; }
+
+        /* KOD YAZISI */
+        .code-text {
+            position: absolute; bottom: -9px;
+            background-color: white; padding: 0 5px;
+            font-size: 16pt; font-weight: 900; color: #000;
+            white-space: nowrap; line-height: 1;
+        }
+        .code-text::before, .code-text::after {
+            content: ''; position: absolute; top: 50%; width: 8px; height: 3px; 
+            background-color: var(--main-color);
+        }
+        .code-text::before { right: 100%; } .code-text::after { left: 100%; }
+
+        /* 6. FOOTER YAZISI */
+        .footer-text {
+            position: absolute; bottom: 4mm; width: 100%; text-align: center;
+            font-size: 10pt; font-weight: 900; 
+            color: var(--text-color);
+            text-transform: uppercase;
+        }
+
+        /* LOGO FİLTRESİ (Beyazı Siyaha Çevir) */
+        .logo-dark-filter {
+            filter: brightness(0); /* Resmi tamamen siyah yapar */
+        }
+
+        @media print {
+            body { background: white; margin: 0; }
+            .sidebar { display: none; }
+            .preview-area { margin: 0; padding: 0; display: block; }
+            .print-page { margin: 0; box-shadow: none; page-break-after: always; break-inside: avoid; }
+            .print-page:last-child { page-break-after: auto; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+    <style id="printPageStyle">@page { size: 330mm 480mm; margin: 0; }</style>
+</head>
+<body>
+
+<div class="sidebar d-print-none">
+    
+    <div class="brand-header">
+        <div class="brand-title">Grafik Tasarım</div>
+        <div class="brand-subtitle">QR Kod Oluşturucu</div>
+    </div>
+
+    <div class="p-3 mb-3 bg-light rounded border">
+        <label for="layoutSelect" class="fw-bold small mb-2 text-muted">📄 SAYFA VE YERLEŞİM</label>
+        <select id="layoutSelect" class="form-select form-select-sm" onchange="generateLabels()" aria-describedby="layoutInfo layoutWarning printHint">
+            <option value="sheet-12">33×48 cm | 12×12 cm | 3×2</option>
+            <option value="sheet-10">33×48 cm | 10×10 cm | 3×3</option>
+            <option value="sheet-32x45-10">32×45 cm | 10×10 cm | 4×3</option>
+            <option value="a4-10">A4 | 10×10 cm | 2×2</option>
+            <option value="a4-12-fit">A4 | 12×12 → 10×10 cm | 2×2</option>
+        </select>
+        <div class="layout-info mt-2" id="layoutInfo" aria-live="polite"></div>
+        <div class="layout-warning" id="layoutWarning" role="status" hidden></div>
+        <div class="layout-info mt-2" id="printHint">Baskı: %100 / Gerçek boyut. Kenar boşlukları: Yok. Üstbilgi ve altbilgileri kapatın. Arka plan grafiklerini açın.</div>
+    </div>
+    
+    <div class="p-3 mb-3 bg-light rounded border">
+        <label class="fw-bold small mb-2 text-muted">🎨 TEMA VE RENKLER</label>
+        <div class="mb-3 color-presets">
+            <span class="color-btn" style="background:#fbbc05" onclick="changeColor('#fbbc05', '#000')"></span>
+            <span class="color-btn" style="background:#dc3545" onclick="changeColor('#dc3545', '#fff')"></span>
+            <span class="color-btn" style="background:#0d6efd" onclick="changeColor('#0d6efd', '#fff')"></span>
+            <span class="color-btn" style="background:#198754" onclick="changeColor('#198754', '#fff')"></span>
+            <span class="color-btn" style="background:#163460" onclick="changeColor('#163460', '#fff')"></span>
+            <button type="button" id="presetBlue6396e3" class="color-btn" style="background:#6396e3" onclick="changeColor('#6396e3', '#000')" title="RGB 99 / 150 / 227 · #6396E3" aria-label="Mavi: RGB 99, 150, 227"></button>
+        </div>
+        
+        <div class="d-flex align-items-center justify-content-between">
+            <div>
+                <label class="small fw-bold">Özel Renk:</label>
+                <input type="color" id="colorPicker" class="form-control form-control-color form-control-sm" value="#fbbc05">
+            </div>
+            <div>
+                <label class="small fw-bold">Yazı Rengi:</label>
+                <select id="textColorSelect" class="form-select form-select-sm" onchange="changeTextColor(this.value)">
+                    <option value="#000000">Siyah</option>
+                    <option value="#FFFFFF">Beyaz</option>
+                    <option value="#163460">Lacivert</option>
+                </select>
+            </div>
+        </div>
+        <output id="colorReadout" class="layout-info d-block mt-2" aria-live="polite"></output>
+        <div class="mt-3">
+            <label for="colorMode" class="small fw-bold mb-1">Renk Girişi:</label>
+            <select id="colorMode" class="form-select form-select-sm" onchange="changeColorMode()">
+                <option value="rgb">RGB — Renk Seçici</option>
+                <option value="cmyk">CMYK — Yüzde Değerleri</option>
+            </select>
+        </div>
+        <div id="cmykPanel" class="mt-2" hidden>
+            <div class="cmyk-fields">
+                <div><label for="cmykC">C (%)</label><input id="cmykC" type="number" min="0" max="100" step="0.1" class="form-control form-control-sm" oninput="applyCmykColor()" aria-describedby="cmykError cmykHint"></div>
+                <div><label for="cmykM">M (%)</label><input id="cmykM" type="number" min="0" max="100" step="0.1" class="form-control form-control-sm" oninput="applyCmykColor()" aria-describedby="cmykError cmykHint"></div>
+                <div><label for="cmykY">Y (%)</label><input id="cmykY" type="number" min="0" max="100" step="0.1" class="form-control form-control-sm" oninput="applyCmykColor()" aria-describedby="cmykError cmykHint"></div>
+                <div><label for="cmykK">K (%)</label><input id="cmykK" type="number" min="0" max="100" step="0.1" class="form-control form-control-sm" oninput="applyCmykColor()" aria-describedby="cmykError cmykHint"></div>
+            </div>
+            <div id="cmykError" class="layout-info text-danger mt-1" role="status"></div>
+            <div id="cmykHint" class="layout-info mt-2">Değerleri %0–100 arasında girin; renk anında uygulanır. Ekran ve PDF rengi yaklaşık RGB karşılığıdır. CMYK renk ayrımlı PDF oluşturulmaz.</div>
+        </div>
+    </div>
+
+    <div class="mb-3 p-3 bg-white border rounded">
+        <label class="fw-bold small">1. Logo Yükle:</label>
+        <input type="file" id="logoInput" class="form-control form-control-sm mb-2" accept="image/*">
+        
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="makeLogoBlack" onchange="generateLabels()">
+            <label class="form-check-label small" for="makeLogoBlack">Beyaz Logoyu Siyah Yap</label>
+        </div>
+        <div class="form-text text-muted" style="font-size:10px">Logo yüklemezseniz yazı yazar.</div>
+    </div>
+
+    <div class="mb-3">
+        <label class="fw-bold small">2. Alt Yazı:</label>
+        <input type="text" id="footerInput" class="form-control form-control-sm" value="YANGIN SÖNDÜRME DOLABI KONTROL FORMU">
+    </div>
+
+    <div class="mb-3">
+        <label class="fw-bold small">3. Kod Listesi:</label>
+        <textarea id="codeList" class="form-control form-control-sm" rows="10"></textarea>
+    </div>
+
+    <button onclick="generateLabels()" class="btn btn-warning w-100 fw-bold mb-2 shadow-sm">GÜNCELLE</button>
+    <button onclick="window.print()" class="btn btn-dark w-100 fw-bold shadow-sm">YAZDIR 🖨️</button>
+</div>
+
+<div class="preview-area" id="printArea"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script>
+    let userLogo = null;
+    const colorPicker = document.getElementById('colorPicker');
+
+    // rows = satır, columns = sütun. Ölçüler milimetredir.
+    const layouts = {
+        'sheet-12': { width: 330, height: 480, rows: 3, columns: 2, labelSize: 120 },
+        'sheet-10': { width: 330, height: 480, rows: 3, columns: 3, labelSize: 100 },
+        'sheet-32x45-10': { width: 320, height: 450, rows: 4, columns: 3, labelSize: 100 },
+        'a4-10': { width: 210, height: 297, rows: 2, columns: 2, labelSize: 100 },
+        // A4'ün 210 mm kenarına 240 mm'lik yerleşim sığmaz.
+        // Her yanda 5 mm pay ile 120 mm tasarım, 100 mm olarak basılır.
+        'a4-12-fit': { width: 210, height: 297, rows: 2, columns: 2, labelSize: 100, fitted: true }
+    };
+
+    function applyLayout(codeCount) {
+        const layout = layouts[document.getElementById('layoutSelect').value] || layouts['sheet-12'];
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty('--page-width', layout.width + 'mm');
+        rootStyle.setProperty('--page-height', layout.height + 'mm');
+        rootStyle.setProperty('--label-size', layout.labelSize + 'mm');
+        rootStyle.setProperty('--label-scale', layout.labelSize / 120);
+        rootStyle.setProperty('--grid-columns', layout.columns);
+        rootStyle.setProperty('--grid-rows', layout.rows);
+        document.getElementById('printPageStyle').textContent =
+            '@page { size: ' + layout.width + 'mm ' + layout.height + 'mm; margin: 0; }';
+
+        const perPage = layout.rows * layout.columns;
+        const labelCm = layout.labelSize / 10;
+        const paperName = layout.width === 210 ? 'A4 (21 × 29,7 cm)' :
+            (layout.width / 10) + ' × ' + (layout.height / 10) + ' cm';
+        document.getElementById('layoutInfo').textContent =
+            paperName + ' · ' + layout.rows + ' satır × ' + layout.columns + ' sütun · ' +
+            perPage + ' etiket/sayfa. Gerçek baskı: ' + labelCm + ' × ' + labelCm + ' cm. ' +
+            codeCount + ' etiket / ' + Math.ceil(codeCount / perPage) + ' sayfa.';
+
+        const warning = document.getElementById('layoutWarning');
+        warning.hidden = !layout.fitted;
+        warning.textContent = layout.fitted
+            ? 'A4’e dört adet 12 × 12 cm etiket gerçek ölçüsünde sığmaz: 24 × 24 cm alan gerekir. Bu seçenek tasarımı %83,33 oranında küçültür; gerçek çıktı 10 × 10 cm olur. Sağ ve solda 5 mm pay kalır. 12 × 12 cm gerçek ölçü için 33×48 cm seçeneğini kullanın.'
+            : '';
+        return layout;
+    }
+
+    colorPicker.addEventListener('input', function(e) { changeColor(e.target.value); });
+
+    function changeColor(hex, textColor = null, updateCmyk = true) {
+        document.documentElement.style.setProperty('--main-color', hex);
+        colorPicker.value = hex;
+        if(textColor) {
+            changeTextColor(textColor);
+            document.getElementById('textColorSelect').value = (textColor === '#fff' || textColor === '#FFFFFF') ? '#FFFFFF' : '#000000';
+        }
+        updateColorReadout(hex);
+        if (updateCmyk) syncCmykInputs(hex);
+    }
+    function changeTextColor(hex) { document.documentElement.style.setProperty('--text-color', hex); }
+
+    function getRgbChannels(hex) {
+        return [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16));
+    }
+
+    function updateColorReadout(hex) {
+        document.getElementById('colorReadout').textContent =
+            'RGB ' + getRgbChannels(hex).join(' / ') + ' · ' + hex.toUpperCase();
+    }
+
+    function changeColorMode() {
+        // Mod değişikliği rengi veya girilmiş CMYK değerlerini değiştirmez.
+        document.getElementById('cmykPanel').hidden = document.getElementById('colorMode').value !== 'cmyk';
+    }
+
+    function getCmykInputs() {
+        return ['cmykC', 'cmykM', 'cmykY', 'cmykK'].map(id => document.getElementById(id));
+    }
+
+    function syncCmykInputs(hex) {
+        // Profil içermeyen yaklaşık dönüşüm; RGB önizleme için kullanılır.
+        const rgb = getRgbChannels(hex).map(value => value / 255);
+        const max = Math.max(...rgb);
+        const cmyk = max === 0 ? [0, 0, 0, 100] : [
+            (1 - rgb[0] / max) * 100,
+            (1 - rgb[1] / max) * 100,
+            (1 - rgb[2] / max) * 100,
+            (1 - max) * 100
+        ];
+        getCmykInputs().forEach((input, index) => {
+            input.value = cmyk[index].toFixed(1);
+            input.setAttribute('aria-invalid', 'false');
+        });
+        document.getElementById('cmykError').textContent = '';
+    }
+
+    function applyCmykColor() {
+        const inputs = getCmykInputs();
+        const values = inputs.map(input => input.valueAsNumber);
+        let valid = true;
+        inputs.forEach((input, index) => {
+            const ok = Number.isFinite(values[index]) && values[index] >= 0 && values[index] <= 100;
+            input.setAttribute('aria-invalid', String(!ok));
+            if (!ok) valid = false;
+        });
+        document.getElementById('cmykError').textContent = valid ? '' : 'C, M, Y ve K için 0–100 arasında bir değer girin.';
+        if (!valid) return;
+
+        const [c, m, y, k] = values.map(value => value / 100);
+        const hex = '#' + [c, m, y].map(value =>
+            Math.round(255 * (1 - value) * (1 - k)).toString(16).padStart(2, '0')
+        ).join('');
+        // Girilen CMYK bileşimini koru; RGB'den tekrar hesaplama.
+        changeColor(hex, null, false);
+    }
+
+    window.onload = function() {
+        let demo = "";
+        for(let i=1; i<=6; i++) { demo += "ÖZ1-YD-" + i.toString().padStart(3,'0') + "\n"; }
+        document.getElementById('codeList').value = demo;
+        syncCmykInputs(colorPicker.value);
+        updateColorReadout(colorPicker.value);
+        generateLabels(); 
+    };
+
+    document.getElementById('logoInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) { 
+                userLogo = event.target.result;
+                generateLabels(); 
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    function generateLabels() {
+        const rawText = document.getElementById('codeList').value;
+        const footerTxt = document.getElementById('footerInput').value;
+        const printArea = document.getElementById('printArea');
+        const makeBlack = document.getElementById('makeLogoBlack').checked; // Checkbox durumu
+
+        const codes = rawText.split('\n').map(c => c.trim()).filter(c => c.length > 0);
+        const layout = applyLayout(codes.length);
+        
+        printArea.innerHTML = "";
+        if (codes.length === 0) return;
+
+        const itemsPerPage = layout.rows * layout.columns;
+        for (let i = 0; i < codes.length; i += itemsPerPage) {
+            const pageDiv = document.createElement('div');
+            pageDiv.className = 'print-page';
+            const gridDiv = document.createElement('div');
+            gridDiv.className = 'grid-container';
+
+            const pageCodes = codes.slice(i, i + itemsPerPage);
+
+            pageCodes.forEach(code => {
+                const slot = document.createElement('div');
+                slot.className = 'etiket-slot';
+                const card = document.createElement('div');
+                card.className = 'etiket-card';
+
+                // 1. ÜST HEADER
+                const header = document.createElement('div');
+                header.className = 'top-white-header';
+                
+                // --- LOGO MU YAZI MI? ---
+                if (userLogo) {
+                    const img = document.createElement('img');
+                    img.src = userLogo;
+                    img.className = 'header-logo-img';
+                    // Checkbox işaretliyse 'logo-dark-filter' sınıfını ekle
+                    if (makeBlack) {
+                        img.classList.add('logo-dark-filter');
+                    }
+                    header.appendChild(img);
+                } else {
+                    // Logo yoksa ÖZERDEM yaz
+                    const hText = document.createElement('div');
+                    hText.className = 'header-text-fallback';
+                    hText.innerText = "ÖZERDEM";
+                    
+                    const subText = document.createElement('div');
+                    subText.className = 'header-subtext-fallback';
+                    subText.innerText = "MENSUCAT SANAYİ VE TİCARET A.Ş.";
+                    
+                    header.appendChild(hText);
+                    header.appendChild(subText);
+                }
+                card.appendChild(header);
+
+                // 2. ALT GÖVDE
+                const body = document.createElement('div');
+                body.className = 'bottom-colored-body';
+
+                // 3. QR KUTU
+                const whiteBox = document.createElement('div');
+                whiteBox.className = 'qr-white-box';
+
+                // 4. ÇERÇEVE
+                const yellowFrame = document.createElement('div');
+                yellowFrame.className = 'qr-colored-frame';
+
+                // 5. QR
+                const canvas = document.createElement('canvas');
+                new QRious({ element: canvas, value: code, size: 500, level: 'M' });
+                yellowFrame.appendChild(canvas);
+
+                // KOD YAZISI
+                const codeTxt = document.createElement('div');
+                codeTxt.className = 'code-text';
+                codeTxt.innerText = code;
+                yellowFrame.appendChild(codeTxt);
+
+                whiteBox.appendChild(yellowFrame);
+                body.appendChild(whiteBox);
+
+                // 6. ALT YAZI
+                const fText = document.createElement('div');
+                fText.className = 'footer-text';
+                fText.innerText = footerTxt;
+                body.appendChild(fText);
+
+                card.appendChild(body);
+                slot.appendChild(card);
+                gridDiv.appendChild(slot);
+            });
+
+            pageDiv.appendChild(gridDiv);
+            printArea.appendChild(pageDiv);
+        }
+    }
+</script>
+
+</body>
+</html>
